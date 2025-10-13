@@ -3,12 +3,12 @@
 fn main() -> Result<(), impl std::error::Error> {
     use std::collections::HashMap;
 
-    use winit::application::ApplicationHandler;
-    use winit::dpi::{LogicalPosition, LogicalSize, Position};
-    use winit::event::{ElementState, KeyEvent, WindowEvent};
-    use winit::event_loop::{ActiveEventLoop, EventLoop};
-    use winit::raw_window_handle::HasRawWindowHandle;
-    use winit::window::{Window, WindowAttributes, WindowId};
+    use floem_winit::application::ApplicationHandler;
+    use floem_winit::dpi::{LogicalPosition, LogicalSize, Position};
+    use floem_winit::event::{ElementState, KeyEvent, WindowEvent};
+    use floem_winit::event_loop::{ActiveEventLoop, EventLoop};
+    use floem_winit::raw_window_handle::HasRawWindowHandle;
+    use floem_winit::window::{Window, WindowAttributes, WindowId};
 
     #[path = "util/fill.rs"]
     mod fill;
@@ -47,7 +47,7 @@ fn main() -> Result<(), impl std::error::Error> {
         fn window_event(
             &mut self,
             event_loop: &dyn ActiveEventLoop,
-            window_id: winit::window::WindowId,
+            window_id: floem_winit::window::WindowId,
             event: WindowEvent,
         ) {
             match event {
