@@ -26,10 +26,10 @@ mod platform {
     #[cfg(all(not(android_platform), not(web_platform)))]
     use std::time::Instant;
 
+    use floem_winit::window::{Window, WindowId};
     use softbuffer::{Context, Surface};
     #[cfg(all(web_platform, not(android_platform)))]
     use web_time::Instant;
-    use winit::window::{Window, WindowId};
 
     thread_local! {
         // NOTE: You should never do things like that, create context and drop it before
@@ -132,25 +132,25 @@ mod platform {
 #[cfg(any(target_os = "android", target_os = "ios"))]
 mod platform {
     #[allow(dead_code)]
-    pub fn fill_window(_window: &dyn winit::window::Window) {
+    pub fn fill_window(_window: &dyn floem_winit::window::Window) {
         // No-op on mobile platforms.
     }
 
     #[allow(dead_code)]
-    pub fn fill_window_with_color(_window: &dyn winit::window::Window, _color: u32) {
+    pub fn fill_window_with_color(_window: &dyn floem_winit::window::Window, _color: u32) {
         // No-op on mobile platforms.
     }
 
     #[allow(dead_code)]
     pub fn fill_window_with_animated_color(
-        _window: &dyn winit::window::Window,
+        _window: &dyn floem_winit::window::Window,
         _start: std::time::Instant,
     ) {
         // No-op on mobile platforms.
     }
 
     #[allow(dead_code)]
-    pub fn cleanup_window(_window: &dyn winit::window::Window) {
+    pub fn cleanup_window(_window: &dyn floem_winit::window::Window) {
         // No-op on mobile platforms.
     }
 }

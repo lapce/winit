@@ -9,17 +9,17 @@ use std::cmp;
 use std::error::Error;
 
 use dpi::{LogicalPosition, PhysicalSize};
-use tracing::{error, info};
-use winit::application::ApplicationHandler;
-use winit::event::{Ime, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::keyboard::{Key, ModifiersState, NamedKey};
+use floem_winit::application::ApplicationHandler;
+use floem_winit::event::{Ime, WindowEvent};
+use floem_winit::event_loop::{ActiveEventLoop, EventLoop};
+use floem_winit::keyboard::{Key, ModifiersState, NamedKey};
 #[cfg(web_platform)]
-use winit::platform::web::WindowAttributesWeb;
-use winit::window::{
+use floem_winit::platform::web::WindowAttributesWeb;
+use floem_winit::window::{
     ImeCapabilities, ImeEnableRequest, ImeHint, ImePurpose, ImeRequest, ImeRequestData,
     ImeSurroundingText, Window, WindowAttributes, WindowId,
 };
+use tracing::{error, info};
 
 #[path = "util/fill.rs"]
 mod fill;
@@ -146,7 +146,7 @@ impl ApplicationHandler for App {
 }
 
 impl App {
-    fn handle_key_pressed(&mut self, event: winit::event::KeyEvent, mods: ModifiersState) {
+    fn handle_key_pressed(&mut self, event: floem_winit::event::KeyEvent, mods: ModifiersState) {
         match event.key_without_modifiers.as_ref() {
             Key::Character("i") if mods == ModifiersState::CONTROL => self.toggle_ime(),
             Key::Character("p") if mods == ModifiersState::CONTROL => {

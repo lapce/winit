@@ -1,9 +1,9 @@
 use std::error::Error;
 
-use winit::application::ApplicationHandler;
-use winit::event::WindowEvent;
-use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::window::{Window, WindowAttributes, WindowId};
+use floem_winit::application::ApplicationHandler;
+use floem_winit::event::WindowEvent;
+use floem_winit::event_loop::{ActiveEventLoop, EventLoop};
+use floem_winit::window::{Window, WindowAttributes, WindowId};
 
 #[path = "util/fill.rs"]
 mod fill;

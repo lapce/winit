@@ -1048,7 +1048,7 @@ unsafe fn public_window_callback_inner(
     window: HWND,
     msg: u32,
     wparam: WPARAM,
-    lparam: LPARAM,
+    mut lparam: LPARAM,
     userdata: &WindowData,
 ) -> LRESULT {
     let mut result = ProcResult::DefWindowProc(wparam);
@@ -1071,11 +1071,14 @@ unsafe fn public_window_callback_inner(
         let events =
             userdata.key_event_builder.process_message(window, msg, wparam, lparam, &mut result);
         for event in events {
-            userdata.send_window_event(window, KeyboardInput {
-                device_id: None,
-                event: event.event,
-                is_synthetic: event.is_synthetic,
-            });
+            userdata.send_window_event(
+                window,
+                KeyboardInput {
+                    device_id: None,
+                    event: event.event,
+                    is_synthetic: event.is_synthetic,
+                },
+            );
         }
     };
     userdata
@@ -1089,6 +1092,28 @@ unsafe fn public_window_callback_inner(
     let callback = || match msg {
         WM_NCCALCSIZE => {
             let window_flags = userdata.window_state_lock().window_flags;
+            // Remove top resize border from an untitled window t to free up area for, eg, a custom
+            // title bar, which should then handle resizing events itself
+            if wparam != 0
+                && !window_flags.contains(WindowFlags::TITLE_BAR)
+                && !window_flags.contains(WindowFlags::TOP_RESIZE_BORDER)
+                && window_flags.contains(WindowFlags::RESIZABLE)
+                && !util::is_maximized(window)
+            {
+                // maximized wins have no borders
+                result = ProcResult::DefWindowProc(wparam);
+                let rect = unsafe { &mut *(lparam as *mut RECT) };
+                let adj_rect = userdata
+                    .window_state_lock()
+                    .window_flags
+                    .adjust_rect(window, *rect)
+                    .unwrap_or(*rect);
+                let border_top = rect.top - adj_rect.top;
+                let params = unsafe { &mut *(lparam as *mut NCCALCSIZE_PARAMS) };
+                params.rgrc[0].top -= border_top;
+                return;
+            }
+
             if wparam == 0 || window_flags.contains(WindowFlags::MARKER_DECORATIONS) {
                 result = ProcResult::DefWindowProc(wparam);
                 return;
@@ -1107,7 +1132,9 @@ unsafe fn public_window_callback_inner(
                 if let Ok(monitor_info) = monitor::get_monitor_info(monitor) {
                     params.rgrc[0] = monitor_info.monitorInfo.rcWork;
                 }
-            } else if window_flags.contains(WindowFlags::MARKER_UNDECORATED_SHADOW) {
+            } else if !window_flags.contains(WindowFlags::MARKER_DECORATIONS)
+                || window_flags.contains(WindowFlags::MARKER_UNDECORATED_SHADOW)
+            {
                 // Extend the client area to cover the whole non-client area.
                 // https://docs.microsoft.com/en-us/windows/win32/winmsg/wm-nccalcsize#remarks
                 //
@@ -1122,7 +1149,6 @@ unsafe fn public_window_callback_inner(
                 params.rgrc[0].top += 1;
                 params.rgrc[0].bottom += 1;
             }
-
             result = ProcResult::Value(0);
         },
 
@@ -1564,12 +1590,15 @@ unsafe fn public_window_callback_inner(
                             .ok();
 
                         drop(w);
-                        userdata.send_window_event(window, PointerEntered {
-                            device_id: None,
-                            primary: true,
-                            position,
-                            kind: PointerKind::Mouse,
-                        });
+                        userdata.send_window_event(
+                            window,
+                            PointerEntered {
+                                device_id: None,
+                                primary: true,
+                                position,
+                                kind: PointerKind::Mouse,
+                            },
+                        );
 
                         // Calling TrackMouseEvent in order to receive mouse leave events.
                         unsafe {
@@ -1587,12 +1616,15 @@ unsafe fn public_window_callback_inner(
                             .ok();
 
                         drop(w);
-                        userdata.send_window_event(window, PointerLeft {
-                            device_id: None,
-                            primary: true,
-                            position: Some(position),
-                            kind: PointerKind::Mouse,
-                        });
+                        userdata.send_window_event(
+                            window,
+                            PointerLeft {
+                                device_id: None,
+                                primary: true,
+                                position: Some(position),
+                                kind: PointerKind::Mouse,
+                            },
+                        );
                     },
                     PointerMoveKind::None => drop(w),
                 }
@@ -1608,12 +1640,15 @@ unsafe fn public_window_callback_inner(
             if cursor_moved {
                 update_modifiers(window, userdata);
 
-                userdata.send_window_event(window, PointerMoved {
-                    device_id: None,
-                    primary: true,
-                    position,
-                    source: PointerSource::Mouse,
-                });
+                userdata.send_window_event(
+                    window,
+                    PointerMoved {
+                        device_id: None,
+                        primary: true,
+                        position,
+                        source: PointerSource::Mouse,
+                    },
+                );
             }
 
             result = ProcResult::Value(0);
@@ -1628,12 +1663,10 @@ unsafe fn public_window_callback_inner(
                 w.mouse.set_cursor_flags(window, |f| f.set(CursorFlags::IN_WINDOW, false)).ok();
             }
 
-            userdata.send_window_event(window, PointerLeft {
-                device_id: None,
-                primary: true,
-                position: None,
-                kind: Mouse,
-            });
+            userdata.send_window_event(
+                window,
+                PointerLeft { device_id: None, primary: true, position: None, kind: Mouse },
+            );
 
             result = ProcResult::Value(0);
         },
@@ -1663,11 +1696,14 @@ unsafe fn public_window_callback_inner(
                 1
             };
 
-            userdata.send_window_event(window, WindowEvent::MouseWheel {
-                device_id: None,
-                delta: LineDelta(0.0, value * scroll_lines_multiplier as f32),
-                phase: TouchPhase::Moved,
-            });
+            userdata.send_window_event(
+                window,
+                WindowEvent::MouseWheel {
+                    device_id: None,
+                    delta: LineDelta(0.0, value * scroll_lines_multiplier as f32),
+                    phase: TouchPhase::Moved,
+                },
+            );
 
             result = ProcResult::Value(0);
         },
@@ -1694,11 +1730,14 @@ unsafe fn public_window_callback_inner(
                     1
                 };
 
-            userdata.send_window_event(window, WindowEvent::MouseWheel {
-                device_id: None,
-                delta: LineDelta(value * scroll_characters_multiplier as f32, 0.0),
-                phase: TouchPhase::Moved,
-            });
+            userdata.send_window_event(
+                window,
+                WindowEvent::MouseWheel {
+                    device_id: None,
+                    delta: LineDelta(value * scroll_characters_multiplier as f32, 0.0),
+                    phase: TouchPhase::Moved,
+                },
+            );
 
             result = ProcResult::Value(0);
         },
@@ -1730,13 +1769,16 @@ unsafe fn public_window_callback_inner(
             let y = util::get_y_lparam(lparam as u32) as i32;
             let position = PhysicalPosition::new(x as f64, y as f64);
 
-            userdata.send_window_event(window, PointerButton {
-                device_id: None,
-                primary: true,
-                state: Pressed,
-                position,
-                button: Left.into(),
-            });
+            userdata.send_window_event(
+                window,
+                PointerButton {
+                    device_id: None,
+                    primary: true,
+                    state: Pressed,
+                    position,
+                    button: Left.into(),
+                },
+            );
             result = ProcResult::Value(0);
         },
 
@@ -1753,13 +1795,16 @@ unsafe fn public_window_callback_inner(
             let y = util::get_y_lparam(lparam as u32) as i32;
             let position = PhysicalPosition::new(x as f64, y as f64);
 
-            userdata.send_window_event(window, PointerButton {
-                device_id: None,
-                primary: true,
-                state: Released,
-                position,
-                button: Left.into(),
-            });
+            userdata.send_window_event(
+                window,
+                PointerButton {
+                    device_id: None,
+                    primary: true,
+                    state: Released,
+                    position,
+                    button: Left.into(),
+                },
+            );
             result = ProcResult::Value(0);
         },
 
@@ -1776,13 +1821,16 @@ unsafe fn public_window_callback_inner(
             let y = util::get_y_lparam(lparam as u32) as i32;
             let position = PhysicalPosition::new(x as f64, y as f64);
 
-            userdata.send_window_event(window, PointerButton {
-                device_id: None,
-                primary: true,
-                state: Pressed,
-                position,
-                button: Right.into(),
-            });
+            userdata.send_window_event(
+                window,
+                PointerButton {
+                    device_id: None,
+                    primary: true,
+                    state: Pressed,
+                    position,
+                    button: Right.into(),
+                },
+            );
             result = ProcResult::Value(0);
         },
 
@@ -1799,13 +1847,16 @@ unsafe fn public_window_callback_inner(
             let y = util::get_y_lparam(lparam as u32) as i32;
             let position = PhysicalPosition::new(x as f64, y as f64);
 
-            userdata.send_window_event(window, PointerButton {
-                device_id: None,
-                primary: true,
-                state: Released,
-                position,
-                button: Right.into(),
-            });
+            userdata.send_window_event(
+                window,
+                PointerButton {
+                    device_id: None,
+                    primary: true,
+                    state: Released,
+                    position,
+                    button: Right.into(),
+                },
+            );
             result = ProcResult::Value(0);
         },
 
@@ -1822,13 +1873,16 @@ unsafe fn public_window_callback_inner(
             let y = util::get_y_lparam(lparam as u32) as i32;
             let position = PhysicalPosition::new(x as f64, y as f64);
 
-            userdata.send_window_event(window, PointerButton {
-                device_id: None,
-                primary: true,
-                state: Pressed,
-                position,
-                button: Middle.into(),
-            });
+            userdata.send_window_event(
+                window,
+                PointerButton {
+                    device_id: None,
+                    primary: true,
+                    state: Pressed,
+                    position,
+                    button: Middle.into(),
+                },
+            );
             result = ProcResult::Value(0);
         },
 
@@ -1845,13 +1899,16 @@ unsafe fn public_window_callback_inner(
             let y = util::get_y_lparam(lparam as u32) as i32;
             let position = PhysicalPosition::new(x as f64, y as f64);
 
-            userdata.send_window_event(window, PointerButton {
-                device_id: None,
-                primary: true,
-                state: Released,
-                position,
-                button: Middle.into(),
-            });
+            userdata.send_window_event(
+                window,
+                PointerButton {
+                    device_id: None,
+                    primary: true,
+                    state: Released,
+                    position,
+                    button: Middle.into(),
+                },
+            );
             result = ProcResult::Value(0);
         },
 
@@ -1869,18 +1926,21 @@ unsafe fn public_window_callback_inner(
             let y = util::get_y_lparam(lparam as u32) as i32;
             let position = PhysicalPosition::new(x as f64, y as f64);
 
-            userdata.send_window_event(window, PointerButton {
-                device_id: None,
-                primary: true,
-                state: Pressed,
-                position,
-                button: match xbutton {
-                    1 => Back,
-                    2 => Forward,
-                    _ => Other(xbutton),
-                }
-                .into(),
-            });
+            userdata.send_window_event(
+                window,
+                PointerButton {
+                    device_id: None,
+                    primary: true,
+                    state: Pressed,
+                    position,
+                    button: match xbutton {
+                        1 => Back,
+                        2 => Forward,
+                        _ => Other(xbutton),
+                    }
+                    .into(),
+                },
+            );
             result = ProcResult::Value(0);
         },
 
@@ -1898,18 +1958,21 @@ unsafe fn public_window_callback_inner(
             let y = util::get_y_lparam(lparam as u32) as i32;
             let position = PhysicalPosition::new(x as f64, y as f64);
 
-            userdata.send_window_event(window, PointerButton {
-                device_id: None,
-                primary: true,
-                state: Released,
-                position,
-                button: match xbutton {
-                    1 => Back,
-                    2 => Forward,
-                    _ => Other(xbutton),
-                }
-                .into(),
-            });
+            userdata.send_window_event(
+                window,
+                PointerButton {
+                    device_id: None,
+                    primary: true,
+                    state: Released,
+                    position,
+                    button: match xbutton {
+                        1 => Back,
+                        2 => Forward,
+                        _ => Other(xbutton),
+                    }
+                    .into(),
+                },
+            );
             result = ProcResult::Value(0);
         },
 
@@ -1956,40 +2019,55 @@ unsafe fn public_window_callback_inner(
                     let primary = util::has_flag(input.dwFlags, TOUCHEVENTF_PRIMARY);
 
                     if util::has_flag(input.dwFlags, TOUCHEVENTF_DOWN) {
-                        userdata.send_window_event(window, WindowEvent::PointerEntered {
-                            device_id: None,
-                            primary,
-                            position,
-                            kind: PointerKind::Touch(finger_id),
-                        });
-                        userdata.send_window_event(window, WindowEvent::PointerButton {
-                            device_id: None,
-                            primary,
-                            state: Pressed,
-                            position,
-                            button: Touch { finger_id, force: None },
-                        });
+                        userdata.send_window_event(
+                            window,
+                            WindowEvent::PointerEntered {
+                                device_id: None,
+                                primary,
+                                position,
+                                kind: PointerKind::Touch(finger_id),
+                            },
+                        );
+                        userdata.send_window_event(
+                            window,
+                            WindowEvent::PointerButton {
+                                device_id: None,
+                                primary,
+                                state: Pressed,
+                                position,
+                                button: Touch { finger_id, force: None },
+                            },
+                        );
                     } else if util::has_flag(input.dwFlags, TOUCHEVENTF_UP) {
-                        userdata.send_window_event(window, WindowEvent::PointerButton {
-                            device_id: None,
-                            primary,
-                            state: Released,
-                            position,
-                            button: Touch { finger_id, force: None },
-                        });
-                        userdata.send_window_event(window, WindowEvent::PointerLeft {
-                            device_id: None,
-                            primary,
-                            position: Some(position),
-                            kind: PointerKind::Touch(finger_id),
-                        });
+                        userdata.send_window_event(
+                            window,
+                            WindowEvent::PointerButton {
+                                device_id: None,
+                                primary,
+                                state: Released,
+                                position,
+                                button: Touch { finger_id, force: None },
+                            },
+                        );
+                        userdata.send_window_event(
+                            window,
+                            WindowEvent::PointerLeft {
+                                device_id: None,
+                                primary,
+                                position: Some(position),
+                                kind: PointerKind::Touch(finger_id),
+                            },
+                        );
                     } else if util::has_flag(input.dwFlags, TOUCHEVENTF_MOVE) {
-                        userdata.send_window_event(window, WindowEvent::PointerMoved {
-                            device_id: None,
-                            primary,
-                            position,
-                            source: PointerSource::Touch { finger_id, force: None },
-                        });
+                        userdata.send_window_event(
+                            window,
+                            WindowEvent::PointerMoved {
+                                device_id: None,
+                                primary,
+                                position,
+                                source: PointerSource::Touch { finger_id, force: None },
+                            },
+                        );
                     } else {
                         continue;
                     }
@@ -2097,10 +2175,13 @@ unsafe fn public_window_callback_inner(
                     let is_down = util::has_flag(pointer_info.pointerFlags, POINTER_FLAG_DOWN);
                     if is_down || util::has_flag(pointer_info.pointerFlags, POINTER_FLAG_UP) {
                         let (kind, button) = match pointer_info.pointerType {
-                            PT_TOUCH => (PointerKind::Touch(finger_id), ButtonSource::Touch {
-                                finger_id,
-                                force: force_for_touch(pointer_info.pointerId),
-                            }),
+                            PT_TOUCH => (
+                                PointerKind::Touch(finger_id),
+                                ButtonSource::Touch {
+                                    finger_id,
+                                    force: force_for_touch(pointer_info.pointerId),
+                                },
+                            ),
                             PT_PEN => {
                                 let kind = PointerKind::TabletTool(TabletToolKind::Pen);
                                 let (mut pen_flags, data) =
@@ -2124,34 +2205,46 @@ unsafe fn public_window_callback_inner(
                         };
 
                         if is_down {
-                            userdata.send_window_event(window, WindowEvent::PointerEntered {
-                                device_id: None,
-                                primary,
-                                position,
-                                kind,
-                            });
+                            userdata.send_window_event(
+                                window,
+                                WindowEvent::PointerEntered {
+                                    device_id: None,
+                                    primary,
+                                    position,
+                                    kind,
+                                },
+                            );
 
-                            userdata.send_window_event(window, WindowEvent::PointerButton {
-                                device_id: None,
-                                primary,
-                                state: Pressed,
-                                position,
-                                button,
-                            });
+                            userdata.send_window_event(
+                                window,
+                                WindowEvent::PointerButton {
+                                    device_id: None,
+                                    primary,
+                                    state: Pressed,
+                                    position,
+                                    button,
+                                },
+                            );
                         } else {
-                            userdata.send_window_event(window, WindowEvent::PointerButton {
-                                device_id: None,
-                                primary,
-                                state: Released,
-                                position,
-                                button,
-                            });
-                            userdata.send_window_event(window, WindowEvent::PointerLeft {
-                                device_id: None,
-                                primary,
-                                position: Some(position),
-                                kind,
-                            });
+                            userdata.send_window_event(
+                                window,
+                                WindowEvent::PointerButton {
+                                    device_id: None,
+                                    primary,
+                                    state: Released,
+                                    position,
+                                    button,
+                                },
+                            );
+                            userdata.send_window_event(
+                                window,
+                                WindowEvent::PointerLeft {
+                                    device_id: None,
+                                    primary,
+                                    position: Some(position),
+                                    kind,
+                                },
+                            );
                         }
                     } else if util::has_flag(pointer_info.pointerFlags, POINTER_FLAG_UPDATE) {
                         let source = match pointer_info.pointerType {
@@ -2166,12 +2259,15 @@ unsafe fn public_window_callback_inner(
                             _ => PointerSource::Unknown,
                         };
 
-                        userdata.send_window_event(window, WindowEvent::PointerMoved {
-                            device_id: None,
-                            primary,
-                            position,
-                            source,
-                        });
+                        userdata.send_window_event(
+                            window,
+                            WindowEvent::PointerMoved {
+                                device_id: None,
+                                primary,
+                                position,
+                                source,
+                            },
+                        );
                     } else {
                         continue;
                     }
@@ -2183,6 +2279,13 @@ unsafe fn public_window_callback_inner(
         },
 
         WM_NCACTIVATE => {
+            let window_flags = userdata.window_state_lock().window_flags;
+            if !window_flags.contains(WindowFlags::TITLE_BAR)
+                && !window_flags.contains(WindowFlags::TOP_RESIZE_BORDER)
+                && window_flags.contains(WindowFlags::RESIZABLE)
+            {
+                lparam = -1;
+            }
             let is_active = wparam != false.into();
             let active_focus_changed = userdata.window_state_lock().set_active(is_active);
             if active_focus_changed {
@@ -2333,10 +2436,13 @@ unsafe fn public_window_callback_inner(
             };
 
             let new_surface_size = Arc::new(Mutex::new(new_physical_surface_size));
-            userdata.send_window_event(window, ScaleFactorChanged {
-                scale_factor: new_scale_factor,
-                surface_size_writer: SurfaceSizeWriter::new(Arc::downgrade(&new_surface_size)),
-            });
+            userdata.send_window_event(
+                window,
+                ScaleFactorChanged {
+                    scale_factor: new_scale_factor,
+                    surface_size_writer: SurfaceSizeWriter::new(Arc::downgrade(&new_surface_size)),
+                },
+            );
 
             let new_physical_surface_size = *new_surface_size.lock().unwrap();
             drop(new_surface_size);

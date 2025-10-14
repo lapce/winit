@@ -136,6 +136,12 @@ bitflags! {
 
         const CLIP_CHILDREN = 1 << 22;
 
+        const TITLE_BAR = 1 << 23; //0x__800000 on Windows sets WS_CAPTION (0x__C00000)
+
+        /// Unset to signal that a window without a title bar, eg, with a custom one,
+        /// does not need a ~6px resize border at the top. No effect on a titled window.
+        const TOP_RESIZE_BORDER = 1 << 24; //0x_1000000
+
         const EXCLUSIVE_FULLSCREEN_OR_MASK = WindowFlags::ALWAYS_ON_TOP.bits();
     }
 }
@@ -287,6 +293,9 @@ impl WindowFlags {
         if self.contains(WindowFlags::ON_TASKBAR) {
             style_ex |= WS_EX_APPWINDOW;
         }
+        if !self.contains(WindowFlags::TITLE_BAR) {
+            style &= !WS_CAPTION;
+        }
         if self.contains(WindowFlags::ALWAYS_ON_TOP) {
             style_ex |= WS_EX_TOPMOST;
         }
@@ -295,12 +304,13 @@ impl WindowFlags {
         }
         if self.contains(WindowFlags::CHILD) {
             style |= WS_CHILD; // This is incompatible with WS_POPUP if that gets added eventually.
-
-            // Remove decorations window styles for child
-            if !self.contains(WindowFlags::MARKER_DECORATIONS) {
-                style &= !(WS_CAPTION | WS_BORDER);
-                style_ex &= !WS_EX_WINDOWEDGE;
-            }
+        }
+        if !self.contains(WindowFlags::MARKER_DECORATIONS) {
+            // WS_CAPTION is equal to (WS_BORDER | WS_DLGFRAME)
+            // The former is intended for overlapped windows,
+            // the latter are for child windows.
+            style &= !(WS_CAPTION | WS_SIZEBOX);
+            style_ex &= !WS_EX_WINDOWEDGE;
         }
         if self.contains(WindowFlags::POPUP) {
             style |= WS_POPUP;
@@ -316,6 +326,11 @@ impl WindowFlags {
         }
         if self.contains(WindowFlags::CLIP_CHILDREN) {
             style |= WS_CLIPCHILDREN;
+        }
+        if self.contains(WindowFlags::TITLE_BAR) {
+            style |= WS_CAPTION;
+        } else {
+            style &= !WS_CAPTION;
         }
 
         if self.intersects(
@@ -375,20 +390,26 @@ impl WindowFlags {
 
         if diff.contains(WindowFlags::MAXIMIZED) || new.contains(WindowFlags::MAXIMIZED) {
             unsafe {
-                ShowWindow(window, match new.contains(WindowFlags::MAXIMIZED) {
-                    true => SW_MAXIMIZE,
-                    false => SW_RESTORE,
-                });
+                ShowWindow(
+                    window,
+                    match new.contains(WindowFlags::MAXIMIZED) {
+                        true => SW_MAXIMIZE,
+                        false => SW_RESTORE,
+                    },
+                );
             }
         }
 
         // Minimize operations should execute after maximize for proper window animations
         if diff.contains(WindowFlags::MINIMIZED) {
             unsafe {
-                ShowWindow(window, match new.contains(WindowFlags::MINIMIZED) {
-                    true => SW_MINIMIZE,
-                    false => SW_RESTORE,
-                });
+                ShowWindow(
+                    window,
+                    match new.contains(WindowFlags::MINIMIZED) {
+                        true => SW_MINIMIZE,
+                        false => SW_RESTORE,
+                    },
+                );
             }
 
             diff.remove(WindowFlags::MINIMIZED);
@@ -448,6 +469,10 @@ impl WindowFlags {
             // `WM_NCCALCSIZE`.
             if !self.contains(WindowFlags::MARKER_DECORATIONS) {
                 style &= !(WS_CAPTION | WS_SIZEBOX);
+            }
+
+            if !self.contains(WindowFlags::TITLE_BAR) {
+                style &= !WS_CAPTION;
             }
 
             util::win_to_err({
