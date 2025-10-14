@@ -26,10 +26,10 @@ mod platform {
     #[cfg(all(not(android_platform), not(web_platform)))]
     use std::time::Instant;
 
+    use floem_winit::window::{Window, WindowId};
     use softbuffer::{Context, Surface};
     #[cfg(all(web_platform, not(android_platform)))]
     use web_time::Instant;
-    use floem_winit::window::{Window, WindowId};
 
     thread_local! {
         // NOTE: You should never do things like that, create context and drop it before

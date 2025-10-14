@@ -9,7 +9,6 @@ use std::cmp;
 use std::error::Error;
 
 use dpi::{LogicalPosition, PhysicalSize};
-use tracing::{error, info};
 use floem_winit::application::ApplicationHandler;
 use floem_winit::event::{Ime, WindowEvent};
 use floem_winit::event_loop::{ActiveEventLoop, EventLoop};
@@ -20,6 +19,7 @@ use floem_winit::window::{
     ImeCapabilities, ImeEnableRequest, ImeHint, ImePurpose, ImeRequest, ImeRequestData,
     ImeSurroundingText, Window, WindowAttributes, WindowId,
 };
+use tracing::{error, info};
 
 #[path = "util/fill.rs"]
 mod fill;

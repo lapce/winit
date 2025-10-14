@@ -70,7 +70,7 @@ impl ApplicationHandler for Application {
     fn can_create_surfaces(&mut self, event_loop: &dyn ActiveEventLoop) {
         let window_attributes_win = Box::new(
             WindowAttributesWindows::default()
-                .with_titlebar(false)           // titlebar          ≝true
+                .with_titlebar(false) // titlebar          ≝true
                 .with_top_resize_border(false), // top_resize_border ≝true
         );
         let window_attributes = WindowAttributes::default()
@@ -158,7 +158,6 @@ impl ApplicationHandler for Application {
                             } else {
                                 win.set_theme(Some(Theme::Light))
                             }
-                            // info!("set_theme_toggle = {is}")
                         },
                         Key::Character("n") => {
                             let is = win.theme();

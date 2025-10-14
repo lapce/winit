@@ -15,13 +15,6 @@ use std::time::Instant;
 use std::{fmt, mem};
 
 use cursor_icon::CursorIcon;
-#[cfg(not(android_platform))]
-use rwh_06::{DisplayHandle, HasDisplayHandle};
-#[cfg(not(android_platform))]
-use softbuffer::{Context, Surface};
-use tracing::{error, info};
-#[cfg(all(web_platform, not(android_platform)))]
-use web_time::Instant;
 use floem_winit::application::ApplicationHandler;
 use floem_winit::cursor::{Cursor, CustomCursor, CustomCursorSource};
 use floem_winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
@@ -34,14 +27,25 @@ use floem_winit::monitor::Fullscreen;
 #[cfg(macos_platform)]
 use floem_winit::platform::macos::{OptionAsAlt, WindowAttributesMacOS, WindowExtMacOS};
 #[cfg(any(x11_platform, wayland_platform))]
-use floem_winit::platform::startup_notify::{self, EventLoopExtStartupNotify, WindowExtStartupNotify};
+use floem_winit::platform::startup_notify::{
+    self, EventLoopExtStartupNotify, WindowExtStartupNotify,
+};
 #[cfg(wayland_platform)]
 use floem_winit::platform::wayland::{ActiveEventLoopExtWayland, WindowAttributesWayland};
 #[cfg(web_platform)]
 use floem_winit::platform::web::{ActiveEventLoopExtWeb, WindowAttributesWeb};
 #[cfg(x11_platform)]
 use floem_winit::platform::x11::{ActiveEventLoopExtX11, WindowAttributesX11};
-use floem_winit::window::{CursorGrabMode, ResizeDirection, Theme, Window, WindowAttributes, WindowId};
+use floem_winit::window::{
+    CursorGrabMode, ResizeDirection, Theme, Window, WindowAttributes, WindowId,
+};
+#[cfg(not(android_platform))]
+use rwh_06::{DisplayHandle, HasDisplayHandle};
+#[cfg(not(android_platform))]
+use softbuffer::{Context, Surface};
+use tracing::{error, info};
+#[cfg(all(web_platform, not(android_platform)))]
+use web_time::Instant;
 use winit_core::application::macos::ApplicationHandlerExtMacOS;
 
 #[path = "util/tracing.rs"]

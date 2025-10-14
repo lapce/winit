@@ -344,7 +344,7 @@ impl Window {
         }
     }
 
-        #[inline]
+    #[inline]
     pub fn set_titlebar(&self, titlebar: bool) {
         let window = self.window;
         let window_state = Arc::clone(&self.window_state);

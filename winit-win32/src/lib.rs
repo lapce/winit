@@ -442,7 +442,7 @@ impl WindowExtWindows for dyn CoreWindow + '_ {
             Ok(rwh_06::WindowHandle::borrow_raw(handle))
         }
     }
-    
+
     #[inline]
     fn set_titlebar(&self, titlebar: bool) {
         let window = self.cast_ref::<crate::window::Window>().unwrap();

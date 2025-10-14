@@ -5,13 +5,13 @@ use std::thread;
 use std::time;
 
 use ::tracing::{info, warn};
-#[cfg(web_platform)]
-use web_time as time;
 use floem_winit::application::ApplicationHandler;
 use floem_winit::event::{ElementState, KeyEvent, StartCause, WindowEvent};
 use floem_winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use floem_winit::keyboard::{Key, NamedKey};
 use floem_winit::window::{Window, WindowAttributes, WindowId};
+#[cfg(web_platform)]
+use web_time as time;
 
 #[path = "util/fill.rs"]
 mod fill;
