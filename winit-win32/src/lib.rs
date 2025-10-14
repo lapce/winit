@@ -285,6 +285,25 @@ pub trait WindowExtWindows {
     /// Supported starting with Windows 11 Build 22000.
     fn set_corner_preference(&self, preference: CornerPreference);
 
+    /// Turn window title bar on or off by setting `WS_CAPTION`.
+    /// By default this is enabled. Note that fullscreen windows
+    /// naturally do not have title bar.
+    fn set_titlebar(&self, titlebar: bool);
+
+    /// Gets the window's current titlebar state.
+    ///
+    /// Returns `true` when windows have a titlebar (server-side or by Winit).
+    fn is_titlebar(&self) -> bool;
+
+    /// Turn window top resize border on or off (for windows without a title bar).
+    /// By default this is enabled.
+    fn set_top_resize_border(&self, top_resize_border: bool);
+
+    /// Gets the window's current top resize border state (for windows without a title bar).
+    ///
+    /// Returns `true` when windows have a top resize border.
+    fn is_top_resize_border(&self) -> bool;
+
     /// Sets if the reported [`winit_core::event::WindowEvent::MouseWheel`] event
     /// should account for scroll speed system settings.
     ///
@@ -423,6 +442,30 @@ impl WindowExtWindows for dyn CoreWindow + '_ {
             Ok(rwh_06::WindowHandle::borrow_raw(handle))
         }
     }
+    
+    #[inline]
+    fn set_titlebar(&self, titlebar: bool) {
+        let window = self.cast_ref::<crate::window::Window>().unwrap();
+        window.set_titlebar(titlebar)
+    }
+
+    #[inline]
+    fn is_titlebar(&self) -> bool {
+        let window = self.cast_ref::<crate::window::Window>().unwrap();
+        window.is_titlebar()
+    }
+
+    #[inline]
+    fn set_top_resize_border(&self, top_resize_border: bool) {
+        let window = self.cast_ref::<crate::window::Window>().unwrap();
+        window.set_top_resize_border(top_resize_border)
+    }
+
+    #[inline]
+    fn is_top_resize_border(&self) -> bool {
+        let window = self.cast_ref::<crate::window::Window>().unwrap();
+        window.is_top_resize_border()
+    }
 }
 
 /// Additional methods for anything that dereference to [`Window`].
@@ -474,6 +517,8 @@ pub struct WindowAttributesWindows {
     pub(crate) title_text_color: Option<Color>,
     pub(crate) corner_preference: Option<CornerPreference>,
     pub(crate) use_system_wheel_speed: bool,
+    pub(crate) titlebar: bool,
+    pub(crate) top_resize_border: bool,
 }
 
 impl Default for WindowAttributesWindows {
@@ -494,6 +539,8 @@ impl Default for WindowAttributesWindows {
             title_text_color: None,
             corner_preference: None,
             use_system_wheel_speed: true,
+            titlebar: true,
+            top_resize_border: true,
         }
     }
 }
@@ -600,6 +647,18 @@ impl WindowAttributesWindows {
     /// Supported starting with Windows 11 Build 22000.
     pub fn with_border_color(mut self, color: Option<Color>) -> Self {
         self.border_color = Some(color.unwrap_or(Color::NONE));
+        self
+    }
+
+    /// Sets if titlebar should be painted.
+    pub fn with_titlebar(mut self, titlebar: bool) -> Self {
+        self.titlebar = titlebar;
+        self
+    }
+
+    /// Sets if top border should be also resizable.
+    pub fn with_top_resize_border(mut self, top_border: bool) -> Self {
+        self.top_resize_border = top_border;
         self
     }
 
